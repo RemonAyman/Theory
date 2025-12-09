@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DFA Visual Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 1000px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .subtitle {
+                font-size: 0.9em;
+            }
+
+            .pattern-selector, .input-section {
+                padding: 15px;
+            }
+
+            .pattern-selector h3, .input-section h3 {
+                font-size: 1.1em;
+            }
+
+            .dfa-canvas {
+                padding: 20px;
+                min-height: 300px;
+                overflow-x: auto;
+            }
+
+            .state {
+                width: 70px;
+                height: 70px;
+                font-size: 1.2em;
+            }
+
+            .transition-label {
+                padding: 5px 10px;
+                font-size: 0.9em;
+            }
+
+            .input-group {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+                padding: 12px;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .legend {
+                gap: 10px;
+            }
+
+            .legend-item {
+                font-size: 0.85em;
+                padding: 5px 10px;
+            }
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .pattern-selector {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .pattern-selector h3 {
+            color: white;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .pattern-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .pattern-option {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            color: white;
+            font-weight: 500;
+        }
+
+        .pattern-option:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(5px);
+        }
+
+        .pattern-option.active {
+            background: white;
+            color: #f5576c;
+            border: 2px solid white;
+            transform: scale(1.02);
+        }
+
+        .dfa-canvas {
+            background: white;
+            border: 3px solid #667eea;
+            border-radius: 15px;
+            padding: 50px;
+            margin: 30px 0;
+            min-height: 400px;
+            position: relative;
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .state {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.5em;
+            transition: all 0.4s ease;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+            z-index: 10;
+        }
+
+        .state.accepting {
+            border: 5px solid #4ade80;
+            box-shadow: 0 0 25px rgba(74, 222, 128, 0.6);
+        }
+
+        .state.current {
+            transform: scale(1.25);
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 0 35px rgba(245, 87, 108, 0.7);
+            animation: pulse 0.6s ease;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1.25); }
+            50% { transform: scale(1.35); }
+        }
+
+        .transition-arrow {
+            position: absolute;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .arrow-line {
+            stroke: #667eea;
+            stroke-width: 3;
+            fill: none;
+            transition: all 0.3s ease;
+        }
+
+        .arrow-line.active {
+            stroke: #f5576c;
+            stroke-width: 4;
+            animation: arrowPulse 0.6s ease;
+        }
+
+        @keyframes arrowPulse {
+            0%, 100% { stroke-width: 4; }
+            50% { stroke-width: 6; }
+        }
+
+        .arrow-head {
+            fill: #667eea;
+            transition: all 0.3s ease;
+        }
+
+        .arrow-head.active {
+            fill: #f5576c;
+        }
+
+        .transition-label {
+            position: absolute;
+            background: #764ba2;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: bold;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+            z-index: 15;
+            transition: all 0.3s ease;
+        }
+
+        .transition-label.active {
+            background: #f5576c;
+            transform: scale(1.15);
+        }
+
+        .input-section {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .input-section h3 {
+            color: white;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            outline: none;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        button {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .run-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .run-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .run-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .step-btn {
+            background: white;
+            color: #4facfe;
+            flex: 1;
+        }
+
+        .step-btn:hover {
+            background: #f0f0f0;
+        }
+
+        .animation-log {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            min-height: 120px;
+            margin-bottom: 20px;
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .animation-log h4 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .log-entry {
+            padding: 10px;
+            margin: 8px 0;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            animation: slideIn 0.3s ease;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .result {
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-top: 20px;
+            animation: fadeIn 0.5s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .result.accepted {
+            background: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
+            color: white;
+        }
+
+        .result.rejected {
+            background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);
+            color: white;
+        }
+
+        .info-box {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 5px solid #ffc107;
+            margin-top: 15px;
+            color: #856404;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .legend-circle {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+        }
+
+        .legend-circle.normal {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .legend-circle.accepting {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 3px solid #4ade80;
+        }
+
+        .legend-circle.current {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 DFA Visual Simulator</h1>
+        <p class="subtitle">Watch how Deterministic Finite Automata processes strings step by step</p>
+
+        <div class="pattern-selector">
+            <h3>📋 Choose a Pattern:</h3>
+            <div class="pattern-options">
+                <div class="pattern-option active" data-pattern="even-zeros">
+                    <strong>Even Number of Zeros</strong> - Accepts strings with 0, 2, 4... zeros
+                </div>
+                <div class="pattern-option" data-pattern="starts-one">
+                    <strong>Binary Starting with 1</strong> - Must begin with 1
+                </div>
+                <div class="pattern-option" data-pattern="ends-01">
+                    <strong>Ends with "01"</strong> - Last two characters must be 01
+                </div>
+            </div>
+        </div>
+
+        <div class="dfa-canvas" id="dfaCanvas">
+            <svg id="arrowSvg" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></svg>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-circle normal"></div>
+                <span>Normal State</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-circle accepting"></div>
+                <span>Accepting State</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-circle current"></div>
+                <span>Current State</span>
+            </div>
+        </div>
+
+        <div class="input-section">
+            <h3>✍️ Test Your String:</h3>
+            <div class="input-group">
+                <input type="text" id="inputString" placeholder="Enter binary string (e.g., 1001)" maxlength="20">
+                <button class="run-btn" id="runBtn">Run ▶</button>
+            </div>
+            <div class="controls">
+                <button class="step-btn" id="resetBtn">🔄 Reset</button>
+                <button class="step-btn" id="stepBtn">👣 Step</button>
+                <button class="step-btn" id="autoBtn">⚡ Auto Play</button>
+            </div>
+            <div class="info-box">
+                💡 <strong>Tip:</strong> Click "Step" to see each transition, or "Auto Play" for automatic animation!
+            </div>
+        </div>
+
+        <div class="animation-log">
+            <h4>📊 Execution Log:</h4>
+            <div id="logContainer"></div>
+        </div>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const dfas = {
+            'even-zeros': {
+                states: [
+                    { id: 'q0', x: 150, y: 120, accepting: true },
+                    { id: 'q1', x: 500, y: 120, accepting: false }
+                ],
+                transitions: {
+                    'q0': { '0': 'q1', '1': 'q0' },
+                    'q1': { '0': 'q0', '1': 'q1' }
+                },
+                startState: 'q0'
+            },
+            'starts-one': {
+                states: [
+                    { id: 'q0', x: 100, y: 120, accepting: false },
+                    { id: 'q1', x: 325, y: 120, accepting: true },
+                    { id: 'q2', x: 550, y: 120, accepting: false }
+                ],
+                transitions: {
+                    'q0': { '1': 'q1', '0': 'q2' },
+                    'q1': { '0': 'q1', '1': 'q1' },
+                    'q2': { '0': 'q2', '1': 'q2' }
+                },
+                startState: 'q0'
+            },
+            'ends-01': {
+                states: [
+                    { id: 'q0', x: 100, y: 120, accepting: false },
+                    { id: 'q1', x: 325, y: 120, accepting: false },
+                    { id: 'q2', x: 550, y: 120, accepting: true }
+                ],
+                transitions: {
+                    'q0': { '0': 'q1', '1': 'q0' },
+                    'q1': { '0': 'q1', '1': 'q2' },
+                    'q2': { '0': 'q1', '1': 'q0' }
+                },
+                startState: 'q0'
+            }
+        };
+
+        let currentPattern = 'even-zeros';
+        let currentState = 'q0';
+        let inputString = '';
+        let currentIndex = 0;
+        let isRunning = false;
+
+        function getStatePosition(stateId) {
+            const dfa = dfas[currentPattern];
+            const state = dfa.states.find(s => s.id === stateId);
+            return { x: state.x + 50, y: state.y + 50 };
+        }
+
+        function drawArrow(fromState, toState, symbol, active = false) {
+            const svg = document.getElementById('arrowSvg');
+            const from = getStatePosition(fromState);
+            const to = getStatePosition(toState);
+
+            if (fromState === toState) {
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                const cx = from.x;
+                const cy = from.y - 80;
+                const d = `M ${from.x} ${from.y - 50} Q ${cx - 40} ${cy}, ${cx} ${cy} Q ${cx + 40} ${cy}, ${from.x} ${from.y - 50}`;
+                path.setAttribute('d', d);
+                path.setAttribute('class', 'arrow-line' + (active ? ' active' : ''));
+                path.setAttribute('marker-end', 'url(#arrowhead' + (active ? '-active' : '') + ')');
+                svg.appendChild(path);
+
+                const label = document.createElement('div');
+                label.className = 'transition-label' + (active ? ' active' : '');
+                label.textContent = symbol;
+                label.style.left = (from.x - 15) + 'px';
+                label.style.top = (cy - 20) + 'px';
+                document.getElementById('dfaCanvas').appendChild(label);
+            } else {
+                const dx = to.x - from.x;
+                const dy = to.y - from.y;
+                const angle = Math.atan2(dy, dx);
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                const startX = from.x + Math.cos(angle) * 50;
+                const startY = from.y + Math.sin(angle) * 50;
+                const endX = to.x - Math.cos(angle) * 50;
+                const endY = to.y - Math.sin(angle) * 50;
+
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', startX);
+                line.setAttribute('y1', startY);
+                line.setAttribute('x2', endX);
+                line.setAttribute('y2', endY);
+                line.setAttribute('class', 'arrow-line' + (active ? ' active' : ''));
+                line.setAttribute('marker-end', 'url(#arrowhead' + (active ? '-active' : '') + ')');
+                svg.appendChild(line);
+
+                const label = document.createElement('div');
+                label.className = 'transition-label' + (active ? ' active' : '');
+                label.textContent = symbol;
+                const midX = (startX + endX) / 2;
+                const midY = (startY + endY) / 2;
+                label.style.left = (midX - 15) + 'px';
+                label.style.top = (midY - 20) + 'px';
+                document.getElementById('dfaCanvas').appendChild(label);
+            }
+        }
+
+        function clearArrows() {
+            const svg = document.getElementById('arrowSvg');
+            svg.innerHTML = `
+                <defs>
+                    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" class="arrow-head" />
+                    </marker>
+                    <marker id="arrowhead-active" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                        <polygon points="0 0, 10 3, 0 6" class="arrow-head active" />
+                    </marker>
+                </defs>
+            `;
+            document.querySelectorAll('.transition-label').forEach(el => el.remove());
+        }
+
+        function renderDFA(pattern) {
+            const canvas = document.getElementById('dfaCanvas');
+            const existingStates = canvas.querySelectorAll('.state');
+            existingStates.forEach(s => s.remove());
+            
+            clearArrows();
+            
+            const dfa = dfas[pattern];
+            
+            dfa.states.forEach(state => {
+                const stateDiv = document.createElement('div');
+                stateDiv.className = 'state';
+                stateDiv.id = state.id;
+                if (state.accepting) stateDiv.classList.add('accepting');
+                if (state.id === dfa.startState) stateDiv.classList.add('current');
+                stateDiv.textContent = state.id;
+                stateDiv.style.left = state.x + 'px';
+                stateDiv.style.top = state.y + 'px';
+                canvas.appendChild(stateDiv);
+            });
+        }
+
+        function getNextState(pattern, state, symbol) {
+            return dfas[pattern].transitions[state][symbol];
+        }
+
+        function addLog(message) {
+            const log = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.textContent = message;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('logContainer').innerHTML = '';
+        }
+
+        function updateStateVisual(state) {
+            document.querySelectorAll('.state').forEach(s => s.classList.remove('current'));
+            document.getElementById(state).classList.add('current');
+        }
+
+        async function step() {
+            if (currentIndex >= inputString.length) {
+                // Show final result when finished
+                const isAccepted = dfas[currentPattern].states.find(s => s.id === currentState).accepting;
+                const resultDiv = document.getElementById('result');
+                resultDiv.className = 'result ' + (isAccepted ? 'accepted' : 'rejected');
+                resultDiv.innerHTML = isAccepted 
+                    ? '✅ ACCEPTED<br><small>String ended in accepting state</small>'
+                    : '❌ REJECTED<br><small>String ended in non-accepting state</small>';
+                
+                addLog(`🏁 Final state: ${currentState} - ${isAccepted ? 'ACCEPTED ✅' : 'REJECTED ❌'}`);
+                return false;
+            }
+            
+            const symbol = inputString[currentIndex];
+            const nextState = getNextState(currentPattern, currentState, symbol);
+            
+            clearArrows();
+            drawArrow(currentState, nextState, symbol, true);
+            
+            addLog(`Step ${currentIndex + 1}: Read '${symbol}' → Transition from ${currentState} to ${nextState}`);
+            
+            await new Promise(resolve => setTimeout(resolve, 600));
+            
+            currentState = nextState;
+            updateStateVisual(currentState);
+            currentIndex++;
+            
+            return currentIndex < inputString.length;
+        }
+
+        async function runSimulation() {
+            if (isRunning) return;
+            
+            inputString = document.getElementById('inputString').value;
+            if (!inputString || !/^[01]+$/.test(inputString)) {
+                alert('Please enter a valid binary string (only 0s and 1s)');
+                return;
+            }
+            
+            isRunning = true;
+            document.getElementById('runBtn').disabled = true;
+            document.getElementById('result').innerHTML = '';
+            clearLog();
+            clearArrows();
+            
+            currentState = dfas[currentPattern].startState;
+            currentIndex = 0;
+            updateStateVisual(currentState);
+            
+            addLog(`🚀 Starting simulation with input: "${inputString}"`);
+            addLog(`📍 Initial state: ${currentState}`);
+            
+            while (await step()) {}
+            
+            const isAccepted = dfas[currentPattern].states.find(s => s.id === currentState).accepting;
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = 'result ' + (isAccepted ? 'accepted' : 'rejected');
+            resultDiv.innerHTML = isAccepted 
+                ? '✅ ACCEPTED<br><small>String ended in accepting state</small>'
+                : '❌ REJECTED<br><small>String ended in non-accepting state</small>';
+            
+            addLog(`🏁 Final state: ${currentState} - ${isAccepted ? 'ACCEPTED ✅' : 'REJECTED ❌'}`);
+            
+            isRunning = false;
+            document.getElementById('runBtn').disabled = false;
+        }
+
+        function reset() {
+            currentState = dfas[currentPattern].startState;
+            currentIndex = 0;
+            isRunning = false;
+            document.getElementById('runBtn').disabled = false;
+            document.getElementById('result').innerHTML = '';
+            clearLog();
+            clearArrows();
+            updateStateVisual(currentState);
+        }
+
+        document.querySelectorAll('.pattern-option').forEach(option => {
+            option.addEventListener('click', function() {
+                document.querySelectorAll('.pattern-option').forEach(o => o.classList.remove('active'));
+                this.classList.add('active');
+                currentPattern = this.dataset.pattern;
+                renderDFA(currentPattern);
+                reset();
+            });
+        });
+
+        document.getElementById('runBtn').addEventListener('click', runSimulation);
+        document.getElementById('resetBtn').addEventListener('click', reset);
+        document.getElementById('stepBtn').addEventListener('click', async () => {
+            if (!isRunning && currentIndex === 0) {
+                inputString = document.getElementById('inputString').value;
+                if (!inputString || !/^[01]+$/.test(inputString)) {
+                    alert('Please enter a valid binary string');
+                    return;
+                }
+                clearLog();
+                clearArrows();
+                document.getElementById('result').innerHTML = '';
+                addLog(`🚀 Starting step-by-step mode with: "${inputString}"`);
+                addLog(`📍 Initial state: ${currentState}`);
+            }
+            if (!isRunning) {
+                await step();
+            }
+        });
+        
+        document.getElementById('autoBtn').addEventListener('click', runSimulation);
+
+        document.getElementById('inputString').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') runSimulation();
+        });
+
+        renderDFA(currentPattern);
+    </script>
+</body>
+</html>
